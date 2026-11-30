@@ -19,7 +19,7 @@ How to build and run Nimbra, open any screen directly, work on the engine beside
 cargo run
 ```
 
-Nimbra's mail engine is its own repo, [nimbra-core](https://github.com/nimbra-mail/core); Cargo fetches it from GitHub at the release tag in `Cargo.toml`. To change the engine and the app together, see [Working on the engine](#working-on-the-engine).
+Nimbra's mail engine is its own repo, [nimbra-core](https://github.com/nimbra-mail/core); this fork takes it from [its own fork](https://github.com/gaschka/core), which also builds on Windows and Linux. Cargo fetches it from GitHub at the tag in `Cargo.toml`. To change the engine and the app together, see [Working on the engine](#working-on-the-engine).
 
 Without an account set up, or with `NIMBRA_DEMO=1`, Nimbra runs on built-in sample data and never touches the network. To use a real account in a build of your own, see [Connecting your mail](accounts.md#gmail).
 
@@ -70,7 +70,7 @@ The printed page (`src/print.rs`) can be looked at without printing: `NIMBRA_PRI
 To build the app against your own copy of [nimbra-core](https://github.com/nimbra-mail/core) instead of the release, clone it next to this repo and switch to it:
 
 ```sh
-git clone https://github.com/nimbra-mail/core ../core
+git clone https://github.com/gaschka/core ../core
 scripts/local-core.sh on      # build nimbra-core from ../core
 scripts/local-core.sh status  # which one is in use
 scripts/local-core.sh off     # back to the release tag
