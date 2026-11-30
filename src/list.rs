@@ -1371,7 +1371,14 @@ impl Nimbra {
                 .child({
                     // ⌘Z undoes too, whatever Undo's own key is.
                     let key = crate::shortcuts::label("undo");
-                    kbd(&Theme::dark(), if key.is_empty() { "⌘Z" } else { &key })
+                    kbd(
+                        &Theme::dark(),
+                        if key.is_empty() {
+                            crate::shortcuts::fixed("cmd-z")
+                        } else {
+                            &key
+                        },
+                    )
                 })
                 .child(meta("to undo", c(0xffffff, 0.5)))
         } else {

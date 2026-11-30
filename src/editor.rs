@@ -7,6 +7,9 @@
 //! Nothing remote loads, the view can never navigate, and messages back to the app are
 //! checked here before they are used.
 
+// Without a web view (Linux, for now) the composer writes plain text and this stays unused.
+#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+
 use std::path::PathBuf;
 
 use futures::channel::mpsc::UnboundedSender;

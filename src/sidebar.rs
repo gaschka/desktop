@@ -1356,7 +1356,7 @@ impl Nimbra {
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
                 .press(t)
-                .tooltip(tip(t.dark, "Settings", "⌘,"))
+                .tooltip(tip(t.dark, "Settings", crate::shortcuts::fixed("cmd-,")))
                 .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
                 .child(
                     div()

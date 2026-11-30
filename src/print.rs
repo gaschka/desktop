@@ -63,6 +63,7 @@ pub struct Page<'a> {
 /// system's WebKit did not (declarative shadow DOM came with macOS 13.3), then answers the
 /// page's job and how many it had to attach, or nothing while the page is still loading.
 /// Fixed text; the page's own scripts never run.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub const READY: &str = "(function(){if(document.readyState!=='complete')return '';\
 var n=0;document.querySelectorAll('template[shadowrootmode]').forEach(function(t){\
 var h=t.parentNode;if(h&&!h.shadowRoot){h.attachShadow({mode:'open'}).appendChild(t.content);n++;}\

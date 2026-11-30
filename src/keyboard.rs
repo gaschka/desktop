@@ -289,6 +289,7 @@ pub fn extend(open: usize, end: usize, delta: isize, len: usize) -> (usize, Vec<
 /// the keys of an action that can be changed (`shortcuts::TABLE`), as they are now.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Cap {
+    /// A key as GPUI writes it ("cmd-q"), shown as this system writes it.
     Key(&'static str),
     Word(&'static str),
     /// The action's keys, by its id.
@@ -341,7 +342,7 @@ pub fn pieces_with(caps: &[Cap], keys: impl Fn(&str) -> Vec<String>) -> Vec<Piec
     let mut out = Vec::new();
     for cap in caps {
         match cap {
-            Cap::Key(key) => out.push(Piece::Key(key.to_string())),
+            Cap::Key(key) => out.push(Piece::Key(glyph(key))),
             Cap::Word(word) => out.push(Piece::Word(word.to_string())),
             Cap::Action(id) => {
                 let shown = compact(&keys(id));
@@ -396,7 +397,7 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("open-in-window")], "Open in its own window"),
             (&[a("page-down"), w("/"), a("page-up")], "Page down / up"),
             (&[Cap::GoTo], "Go to a mailbox"),
-            (&[k("⌘1"), w("…"), k("⌘9")], "Switch account"),
+            (&[k("cmd-1"), w("…"), k("cmd-9")], "Switch account"),
             (&[a("back"), w("/"), a("forward")], "Back / forward"),
         ],
     ),
@@ -432,7 +433,7 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("send-later")], "Send later"),
             (&[a("save-draft")], "Save draft"),
             (&[a("attach-files")], "Attach files"),
-            (&[k("⇥"), w("/"), k("⇧⇥")], "Next / previous field"),
+            (&[k("tab"), w("/"), k("shift-tab")], "Next / previous field"),
             (&[a("full-compose")], "Full-page composer"),
             (
                 &[a("bold"), a("italic"), a("underline")],
@@ -454,11 +455,11 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 "Print the conversation / message",
             ),
             (
-                &[k("⌘="), w("/"), k("⌘-"), w("/"), k("⌘0")],
+                &[k("cmd-="), w("/"), k("cmd--"), w("/"), k("cmd-0")],
                 "Zoom in / out / actual size",
             ),
             (
-                &[a("full-view"), w("/"), k("esc")],
+                &[a("full-view"), w("/"), k("escape")],
                 "Read in full view / back to the list",
             ),
             (
@@ -466,7 +467,7 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 "Settings / these shortcuts",
             ),
             (
-                &[a("close-window"), w("/"), k("⌘Q")],
+                &[a("close-window"), w("/"), k("cmd-q")],
                 "Close the window / quit",
             ),
             (
@@ -733,7 +734,15 @@ mod tests {
         };
         let key = |k: &str| Piece::Key(k.into());
         let word = |w: &str| Piece::Word(w.into());
-        assert_eq!(pieces_with(&[a("snooze")], defaults), [key("H"), key("⌘K")]);
+        let snooze = if cfg!(target_os = "macos") {
+            "⌘K"
+        } else {
+            "Ctrl+K"
+        };
+        assert_eq!(
+            pieces_with(&[a("snooze")], defaults),
+            [key("H"), key(snooze)]
+        );
         assert_eq!(
             pieces_with(&[Cap::GoTo], defaults),
             [

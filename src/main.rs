@@ -10,6 +10,7 @@ mod data;
 mod drag_scroll;
 mod editor;
 mod erase;
+mod folders;
 mod help;
 mod input;
 mod inspiration;
@@ -60,8 +61,8 @@ use std::borrow::Cow;
 use crate::ui::to_screen;
 
 use gpui::{
-    App, Application, AssetSource, Bounds, KeyBinding, SharedString, TitlebarOptions,
-    WindowBackgroundAppearance, WindowBounds, WindowOptions, point, prelude::*, px, size,
+    App, Application, AssetSource, Bounds, KeyBinding, SharedString, WindowBackgroundAppearance,
+    WindowBounds, WindowOptions, point, prelude::*, px, size,
 };
 
 use app::{
@@ -238,19 +239,19 @@ fn keep_frame(window: &mut gpui::Window, cx: &mut gpui::Context<Nimbra>) {
 /// The keys that stay as they are, whatever is changed in Settings › Shortcuts: Quit, copy,
 /// zoom, Escape, switching account. Every other key is in `shortcuts::TABLE`.
 pub fn fixed_bindings() -> Vec<KeyBinding> {
-    vec![
+    // Written for the Mac; Ctrl for ⌘ elsewhere.
+    let key = |key: &str| shortcuts::for_system(key);
+    let mut keys = vec![
         // Copies text selected in the reader.
-        KeyBinding::new("cmd-c", input::Copy, Some("Mail")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
         KeyBinding::new("escape", Dismiss, None),
         // Zoom In takes ⌘= too: ⌘+ is ⌘⇧= on most keyboards.
-        KeyBinding::new("cmd-=", ZoomIn, None),
-        KeyBinding::new("cmd-+", ZoomIn, None),
-        KeyBinding::new("cmd--", ZoomOut, None),
-        KeyBinding::new("cmd-0", ActualSize, None),
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("alt-cmd-h", HideOthers, None),
-        KeyBinding::new("alt-shift-cmd-i", ReportProblem, None),
+        KeyBinding::new(&key("cmd-="), ZoomIn, None),
+        KeyBinding::new(&key("cmd-+"), ZoomIn, None),
+        KeyBinding::new(&key("cmd--"), ZoomOut, None),
+        KeyBinding::new(&key("cmd-0"), ActualSize, None),
+        KeyBinding::new(&key("cmd-q"), Quit, None),
+        KeyBinding::new(&key("alt-shift-cmd-i"), ReportProblem, None),
         // Walking the window: ← to the sidebar (a shortcut of the table), → back with what
         // is under the cursor.
         KeyBinding::new(
@@ -258,19 +259,27 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
             OpenSidebarRow,
             Some("Mail && Sidebar && !TextInput"),
         ),
-        KeyBinding::new("cmd-1", GoNumber(1), Some("Mail")),
-        KeyBinding::new("cmd-2", GoNumber(2), Some("Mail")),
-        KeyBinding::new("cmd-3", GoNumber(3), Some("Mail")),
-        KeyBinding::new("cmd-4", GoNumber(4), Some("Mail")),
-        KeyBinding::new("cmd-5", GoNumber(5), Some("Mail")),
-        KeyBinding::new("cmd-6", GoNumber(6), Some("Mail")),
-        KeyBinding::new("cmd-7", GoNumber(7), Some("Mail")),
-        KeyBinding::new("cmd-8", GoNumber(8), Some("Mail")),
-        KeyBinding::new("cmd-9", GoNumber(9), Some("Mail")),
+        KeyBinding::new(&key("cmd-1"), GoNumber(1), Some("Mail")),
+        KeyBinding::new(&key("cmd-2"), GoNumber(2), Some("Mail")),
+        KeyBinding::new(&key("cmd-3"), GoNumber(3), Some("Mail")),
+        KeyBinding::new(&key("cmd-4"), GoNumber(4), Some("Mail")),
+        KeyBinding::new(&key("cmd-5"), GoNumber(5), Some("Mail")),
+        KeyBinding::new(&key("cmd-6"), GoNumber(6), Some("Mail")),
+        KeyBinding::new(&key("cmd-7"), GoNumber(7), Some("Mail")),
+        KeyBinding::new(&key("cmd-8"), GoNumber(8), Some("Mail")),
+        KeyBinding::new(&key("cmd-9"), GoNumber(9), Some("Mail")),
         // Escape belongs to the message editor while it has the keyboard (it closes its
         // link box). Its formatting and the composer's keys come from the table.
         KeyBinding::new("escape", gpui::NoAction, Some("Editor")),
-    ]
+    ];
+    if cfg!(target_os = "macos") {
+        keys.extend([
+            KeyBinding::new("cmd-c", input::Copy, Some("Mail")),
+            // Hiding the other apps is the Mac's.
+            KeyBinding::new("alt-cmd-h", HideOthers, None),
+        ]);
+    }
+    keys
 }
 
 /// The fixed keys a shortcut cannot take, each with what it does (the editor's own keys
@@ -480,6 +489,8 @@ pub fn apply_shortcuts(cx: &mut App) {
 }
 
 fn main() {
+    // Before the engine opens its settings or a store.
+    folders::tell_engine();
     // Before any window builds its pipelines.
     erase::install();
     quitting::install();
@@ -596,11 +607,7 @@ fn main() {
                 WindowOptions {
                     window_bounds: Some(window_bounds),
                     display_id: saved.map(|(display, _)| display),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Nimbra".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(point(px(18.), px(18.))),
-                    }),
+                    titlebar: Some(window_frame::titlebar("Nimbra", 18.)),
                     window_background: WindowBackgroundAppearance::Blurred,
                     window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
                     ..Default::default()

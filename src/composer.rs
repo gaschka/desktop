@@ -1252,11 +1252,7 @@ impl Nimbra {
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
                     display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some("New message".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(18.), px(18.))),
-                    }),
+                    titlebar: Some(crate::window_frame::titlebar("New message", 18.)),
                     window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
                     ..Default::default()
                 },
@@ -3741,7 +3737,11 @@ impl Nimbra {
                     icon_button(t, if full { "shrink" } else { "expand" })
                         .id("compose-size")
                         .press(t)
-                        .tooltip(tip(t.dark, "Full page or floating", "⇧⌘F"))
+                        .tooltip(tip(
+                            t.dark,
+                            "Full page or floating",
+                            crate::shortcuts::fixed("cmd-shift-f"),
+                        ))
                         // On press, as the close button (see there).
                         .on_mouse_down(
                             MouseButton::Left,
@@ -4069,17 +4069,45 @@ impl Nimbra {
                                 .gap(dp(2.))
                                 .px(dp(14.))
                                 .py(dp(5.))
-                                .child(tool(0, "bold", "Bold", "⌘B", "bold", f[0]))
-                                .child(tool(1, "italic", "Italic", "⌘I", "italic", f[1]))
-                                .child(tool(2, "underline", "Underline", "⌘U", "underline", f[2]))
+                                .child(tool(
+                                    0,
+                                    "bold",
+                                    "Bold",
+                                    crate::shortcuts::fixed("cmd-b"),
+                                    "bold",
+                                    f[0],
+                                ))
+                                .child(tool(
+                                    1,
+                                    "italic",
+                                    "Italic",
+                                    crate::shortcuts::fixed("cmd-i"),
+                                    "italic",
+                                    f[1],
+                                ))
+                                .child(tool(
+                                    2,
+                                    "underline",
+                                    "Underline",
+                                    crate::shortcuts::fixed("cmd-u"),
+                                    "underline",
+                                    f[2],
+                                ))
                                 .child(gap())
-                                .child(tool(3, "link", "Link", "⌘K", "link", false))
+                                .child(tool(
+                                    3,
+                                    "link",
+                                    "Link",
+                                    crate::shortcuts::fixed("cmd-k"),
+                                    "link",
+                                    false,
+                                ))
                                 .child(gap())
                                 .child(tool(
                                     4,
                                     "bullets",
                                     "Bulleted list",
-                                    "⇧⌘8",
+                                    crate::shortcuts::fixed("cmd-shift-8"),
                                     "insertUnorderedList",
                                     f[3],
                                 ))
@@ -4087,7 +4115,7 @@ impl Nimbra {
                                     5,
                                     "numbers",
                                     "Numbered list",
-                                    "⇧⌘7",
+                                    crate::shortcuts::fixed("cmd-shift-7"),
                                     "insertOrderedList",
                                     f[4],
                                 ))
@@ -4513,11 +4541,16 @@ impl Nimbra {
                                 )),
                             )
                             .child(crate::ui::glow(
-                                button(t, ButtonKind::Primary, "Send", Some("⌘↵"))
-                                    .id("send")
-                                    .press_soft()
-                                    .when(composer.sending, |d| d.opacity(0.5))
-                                    .on_click(cx.listener(|this, _, _, cx| this.send_mail(cx))),
+                                button(
+                                    t,
+                                    ButtonKind::Primary,
+                                    "Send",
+                                    Some(crate::shortcuts::fixed("cmd-enter")),
+                                )
+                                .id("send")
+                                .press_soft()
+                                .when(composer.sending, |d| d.opacity(0.5))
+                                .on_click(cx.listener(|this, _, _, cx| this.send_mail(cx))),
                                 "send",
                                 true,
                             )),
@@ -4649,13 +4682,20 @@ impl Nimbra {
                                         .gap(dp(8.))
                                         .pt(dp(4.))
                                         .child(
-                                            button(t, ButtonKind::Ghost, "Discard", Some("⌘⌫"))
-                                                .id("ask-discard")
-                                                .press_soft()
-                                                .text_color(t.rose)
-                                                .on_click(cx.listener(|this, _, _, cx| {
+                                            button(
+                                                t,
+                                                ButtonKind::Ghost,
+                                                "Discard",
+                                                Some(crate::shortcuts::fixed("cmd-backspace")),
+                                            )
+                                            .id("ask-discard")
+                                            .press_soft()
+                                            .text_color(t.rose)
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
                                                     this.answer_close_compose(false, cx)
-                                                })),
+                                                }),
+                                            ),
                                         )
                                         .child(div().flex_1())
                                         .child(

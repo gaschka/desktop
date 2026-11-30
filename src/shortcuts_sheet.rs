@@ -303,11 +303,7 @@ impl Nimbra {
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
                     display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some("Keyboard Shortcuts".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(16.), px(16.))),
-                    }),
+                    titlebar: Some(crate::window_frame::titlebar("Keyboard Shortcuts", 16.)),
                     is_resizable: false,
                     ..Default::default()
                 },

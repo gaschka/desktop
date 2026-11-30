@@ -124,10 +124,9 @@ pub fn bundle() -> Option<PathBuf> {
     (app.extension().is_some_and(|e| e == "app")).then_some(app)
 }
 
-/// Where a downloaded update waits: `~/Library/Caches/Nimbra/update`.
+/// Where a downloaded update waits: `update` in the caches.
 fn work_dir() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(Path::new(&home).join("Library/Caches/Nimbra/update"))
+    Some(crate::folders::cache()?.join("update"))
 }
 
 /// The new app, once it is downloaded and checked.

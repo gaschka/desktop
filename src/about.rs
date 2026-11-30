@@ -1,6 +1,9 @@
 //! Nimbra › About Nimbra: the system About panel, with Nimbra's icon (light or dark, as macOS
 //! shows the app), its version, a line on its license, and links to the source.
 
+// The panel is macOS's; elsewhere only the tests read the credits.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
 /// Where the links in the panel go.
 const SOURCE: &str = "https://github.com/nimbra-mail/desktop";
 const LICENSE: &str = "https://github.com/nimbra-mail/desktop/blob/main/LICENSE";

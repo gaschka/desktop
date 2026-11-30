@@ -13,6 +13,9 @@
 //!   sender the mail was opened even with images blocked.
 //! - It runs in a non-persistent (incognito) store, so mail cannot set lasting cookies.
 
+// Without a web view (Linux, for now) the app keeps its own reader and this stays unused.
+#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+
 /// Puts the policy above in front of the email's own document.
 ///
 /// The email is left as the sender wrote it: no wrapper element, and only zero-specificity

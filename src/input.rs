@@ -67,25 +67,31 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", Right, context),
         KeyBinding::new("shift-left", SelectLeft, context),
         KeyBinding::new("shift-right", SelectRight, context),
-        KeyBinding::new("cmd-a", SelectAll, context),
-        KeyBinding::new("cmd-v", Paste, context),
-        KeyBinding::new("cmd-c", Copy, context),
-        KeyBinding::new("cmd-x", Cut, context),
         KeyBinding::new("ctrl-a", SelectAll, context),
         KeyBinding::new("ctrl-v", Paste, context),
         KeyBinding::new("ctrl-c", Copy, context),
         KeyBinding::new("ctrl-x", Cut, context),
         KeyBinding::new("home", Home, context),
         KeyBinding::new("end", End, context),
-        KeyBinding::new("cmd-left", Home, context),
-        KeyBinding::new("cmd-right", End, context),
-        KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, context),
         KeyBinding::new("enter", Enter, context),
         KeyBinding::new("up", Up, context),
         KeyBinding::new("down", Down, context),
         KeyBinding::new("tab", Tab, context),
         KeyBinding::new("shift-tab", BackTab, context),
     ]);
+    // The Mac's own: ⌘ for editing, ⌘← and ⌘→ to the ends of the line (Ctrl-← and Ctrl-→
+    // move by words elsewhere), and the emoji palette.
+    if cfg!(target_os = "macos") {
+        cx.bind_keys([
+            KeyBinding::new("cmd-a", SelectAll, context),
+            KeyBinding::new("cmd-v", Paste, context),
+            KeyBinding::new("cmd-c", Copy, context),
+            KeyBinding::new("cmd-x", Cut, context),
+            KeyBinding::new("cmd-left", Home, context),
+            KeyBinding::new("cmd-right", End, context),
+            KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, context),
+        ]);
+    }
 }
 
 const SECRET_DOT: &str = "•";

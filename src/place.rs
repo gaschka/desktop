@@ -67,8 +67,7 @@ impl Place {
 }
 
 fn path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join("Library/Application Support/Nimbra/place.json"))
+    Some(crate::folders::data()?.join("place.json"))
 }
 
 pub fn load() -> Option<Place> {

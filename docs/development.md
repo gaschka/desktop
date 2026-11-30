@@ -3,6 +3,7 @@
 How to build and run Nimbra, open any screen directly, work on the engine beside it, and where the code lives. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a good change looks like, and [testing.md](testing.md) how it is tested.
 
 - [Building](#building)
+- [Windows and Linux](#windows-and-linux)
 - [Screenshot states](#screenshot-states)
 - [Looking at the printed page](#looking-at-the-printed-page)
 - [Working on the engine](#working-on-the-engine)
@@ -36,6 +37,25 @@ GPUI is built with the `runtime_shaders` feature, so Xcode's Metal toolchain is 
 Apple Contacts works only from the bundled, signed `Nimbra.app`: macOS asks for Contacts only on behalf of an app whose Info.plist has `NSContactsUsageDescription`, and the hardened runtime needs the `com.apple.security.personal-information.addressbook` entitlement (`scripts/entitlements.plist`, applied by `scripts/sign-macos.sh`). A bare `cargo run` binary has neither, so Settings shows Apple Contacts as not available on this Mac, as it does on Linux.
 
 New-mail notifications show the sender's picture in place of the app's icon, as in Messages, only in a build signed with the Communication Notifications entitlement. That entitlement comes from a provisioning profile: in the Apple Developer portal, turn on Communication Notifications for the `com.riangle.nimbra` App ID, make a Developer ID provisioning profile for it, and point `NIMBRA_PROVISIONING_PROFILE` at the downloaded `.provisionprofile` when running `scripts/bundle-macos.sh` (or `scripts/sign-macos.sh`). The script embeds it and adds the entitlement. Without it the picture shows beside the notification's text instead.
+
+## Windows and Linux
+
+Nimbra is a Mac app, but the same code builds on Windows and Linux, and CI lints and tests it there. Nothing is released for them yet: notifications, the default mail app, the Dock and the updater are the Mac's alone, and on Linux there is no web view yet, so mail shows in the native reader and the composer writes plain text.
+
+What differs, and where:
+
+- **Folders.** `src/folders.rs` says where Nimbra keeps its files on each system, and hands the same folders to the engine at launch: `%APPDATA%\Nimbra` and `%LOCALAPPDATA%\Nimbra\Cache` on Windows, `$XDG_DATA_HOME/nimbra` and `$XDG_CACHE_HOME/nimbra` on Linux.
+- **Keys.** Keys are written for the Mac (`cmd-k`). Elsewhere ⌘ is Ctrl (`shortcuts::for_system`), and hints write keys out: Ctrl+Shift+B, not ⇧⌘B (`shortcuts::glyph`, and `shortcuts::fixed` for a key written in the code).
+
+Both can be checked from a Mac without a Windows or Linux machine, with [cargo-xwin](https://github.com/rust-cross/cargo-xwin) for Windows and [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) with `zig` for Linux:
+
+```sh
+rustup target add x86_64-pc-windows-msvc x86_64-unknown-linux-gnu
+cargo xwin clippy --all-targets --target x86_64-pc-windows-msvc
+cargo zigbuild --target x86_64-unknown-linux-gnu
+```
+
+The mail store's SQLCipher needs OpenSSL outside Apple's systems. CI builds it from source; a check from a Mac can point `OPENSSL_INCLUDE_DIR` at Homebrew's headers instead (with `OPENSSL_NO_VENDOR=1`), as nothing is linked.
 
 ## Screenshot states
 

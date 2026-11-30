@@ -13,8 +13,7 @@ pub(super) fn long_date(timestamp_ms: i64) -> String {
 }
 
 fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
-    let home = std::env::var_os("HOME").ok_or_else(|| anyhow::anyhow!("no home folder"))?;
-    Ok(std::path::PathBuf::from(home).join("Downloads"))
+    crate::folders::downloads().ok_or_else(|| anyhow::anyhow!("no home folder"))
 }
 
 /// Writes `bytes` to a new file in `dir` named `name` or, when that is taken, "Plan 2.pdf"
@@ -235,13 +234,21 @@ pub(super) fn has_remote_images(m: &Mail) -> bool {
 }
 
 /// Opens a file in Quick Look, the system's preview: nothing else is opened.
-fn quick_look(path: &std::path::Path) {
+#[cfg(target_os = "macos")]
+fn quick_look(path: &std::path::Path, _cx: &gpui::App) {
     let _ = std::process::Command::new("/usr/bin/qlmanage")
         .arg("-p")
         .arg(path)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn();
+}
+
+/// Elsewhere there is no preview that only shows a file. Opening it with its app could run
+/// it (a program, a script), so the file is shown in its folder instead.
+#[cfg(not(target_os = "macos"))]
+fn quick_look(path: &std::path::Path, cx: &gpui::App) {
+    cx.reveal_path(path);
 }
 
 /// A private temporary folder for one Quick Look preview of `account`'s mail.
@@ -261,6 +268,7 @@ fn private_folder_in(root: &std::path::Path) -> anyhow::Result<std::path::PathBu
     getrandom::getrandom(&mut id).map_err(|e| anyhow::anyhow!("{e}"))?;
     let dir = root.join(id.iter().map(|b| format!("{b:02x}")).collect::<String>());
     private(root)?;
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -736,7 +744,7 @@ impl Nimbra {
                 })
                 .await;
             this.update(cx, |this, cx| match result {
-                Ok(path) => quick_look(&path),
+                Ok(path) => quick_look(&path, cx),
                 Err(error) => {
                     this.notice = Some(format!("Could not preview the file: {error}").into());
                     cx.notify();
@@ -787,14 +795,9 @@ impl Nimbra {
                 match result {
                     Ok(path) => {
                         if save {
-                            let _ = std::process::Command::new("/usr/bin/open")
-                                .arg("-R")
-                                .arg(&path)
-                                .stdout(std::process::Stdio::null())
-                                .stderr(std::process::Stdio::null())
-                                .spawn();
+                            cx.reveal_path(&path);
                         } else {
-                            quick_look(&path);
+                            quick_look(&path, cx);
                         }
                         if save {
                             // A check mark on the attachment for a moment (Finder also shows it).
@@ -1227,8 +1230,14 @@ impl Nimbra {
                                 )
                                 .flex_1(),
                             )
-                            .child(kbd(t, "⌘"))
-                            .child(kbd(t, "J")),
+                            .children(
+                                if cfg!(target_os = "macos") {
+                                    ["⌘", "J"]
+                                } else {
+                                    ["Ctrl", "J"]
+                                }
+                                .map(|key| kbd(t, key)),
+                            ),
                     )
                     .child(
                         div()
@@ -4201,7 +4210,9 @@ mod tests {
         let steps: Vec<f32> = (0..=20).map(|i| ease_in_out(i as f32 / 20.)).collect();
         assert!(steps.windows(2).all(|w| w[1] >= w[0]));
     }
-    use std::path::{Path, PathBuf};
+    #[cfg(unix)]
+    use std::path::Path;
+    use std::path::PathBuf;
 
     /// An empty folder of the test's own, removed when it ends.
     struct Scratch(PathBuf);
@@ -4222,6 +4233,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn mode(path: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
         std::fs::symlink_metadata(path)
@@ -4269,6 +4281,8 @@ mod tests {
         assert_eq!(path, scratch.0.join("Plan 2.pdf"));
     }
 
+    // Links and file modes as Unix has them.
+    #[cfg(unix)]
     #[test]
     fn save_new_never_writes_through_a_dangling_link() {
         let scratch = Scratch::new();
@@ -4278,6 +4292,8 @@ mod tests {
         assert!(!target.exists());
     }
 
+    // Links and file modes as Unix has them.
+    #[cfg(unix)]
     #[test]
     fn save_new_skips_a_dangling_link_for_the_next_name() {
         let scratch = Scratch::new();
@@ -4286,6 +4302,8 @@ mod tests {
         assert_eq!(path, scratch.0.join("report 2.pdf"));
     }
 
+    // Links and file modes as Unix has them.
+    #[cfg(unix)]
     #[test]
     fn save_new_makes_the_file_private() {
         let scratch = Scratch::new();
@@ -4293,6 +4311,8 @@ mod tests {
         assert_eq!(mode(&path), 0o600);
     }
 
+    // Links and file modes as Unix has them.
+    #[cfg(unix)]
     #[test]
     fn preview_folders_are_private() {
         let scratch = Scratch::new();
@@ -4301,6 +4321,8 @@ mod tests {
         assert_eq!((mode(&root), mode(&dir)), (0o700, 0o700));
     }
 
+    // Links and file modes as Unix has them.
+    #[cfg(unix)]
     #[test]
     fn an_existing_preview_root_is_made_private() {
         use std::os::unix::fs::PermissionsExt;
@@ -4331,6 +4353,7 @@ mod tests {
         let dir = previews_in(&root, "a1").unwrap();
         let folder = dir.parent().unwrap();
         assert_eq!(folder, root.join("account-a1"));
+        #[cfg(unix)]
         assert_eq!(
             (mode(&root), mode(folder), mode(&dir)),
             (0o700, 0o700, 0o700)

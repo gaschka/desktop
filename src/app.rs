@@ -2086,11 +2086,7 @@ impl Nimbra {
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
                     display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some(mail.subject.clone().into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(18.), px(18.))),
-                    }),
+                    titlebar: Some(crate::window_frame::titlebar(mail.subject.clone(), 18.)),
                     window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
                     ..Default::default()
                 },
@@ -2265,11 +2261,7 @@ impl Nimbra {
                 gpui::WindowOptions {
                     window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
                     display_id,
-                    titlebar: Some(gpui::TitlebarOptions {
-                        title: Some("Settings".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(gpui::point(px(16.), px(16.))),
-                    }),
+                    titlebar: Some(crate::window_frame::titlebar("Settings", 16.)),
                     window_min_size: Some(gpui::size(to_screen(720.), to_screen(480.))),
                     ..Default::default()
                 },

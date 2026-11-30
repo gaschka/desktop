@@ -701,15 +701,22 @@ impl Render for UndoToast {
                             // Kept in place but hidden once Undo can't stop it, so the words don't move.
                             .child({
                                 let can_undo = self.can_undo;
-                                button(&t, ButtonKind::Ghost, "Undo", Some("⌘Z"))
-                                    .id("undo")
-                                    .press_soft()
-                                    .when(!can_undo, |b| b.invisible())
-                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                button(
+                                    &t,
+                                    ButtonKind::Ghost,
+                                    "Undo",
+                                    Some(crate::shortcuts::fixed("cmd-z")),
+                                )
+                                .id("undo")
+                                .press_soft()
+                                .when(!can_undo, |b| b.invisible())
+                                .on_click(cx.listener(
+                                    move |_, _, _, cx| {
                                         if can_undo {
                                             owner.update(cx, |owner, cx| owner.undo(cx)).ok();
                                         }
-                                    }))
+                                    },
+                                ))
                             }),
                     )
                     // The update's bar: a track, and the time gone by filling it.

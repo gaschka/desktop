@@ -1708,7 +1708,11 @@ impl SettingsWindow {
         let zoom_row = row(
             t,
             "Interface size",
-            "Everything in Nimbra's windows (⌘+ and ⌘-)",
+            &format!(
+                "Everything in Nimbra's windows ({} and {})",
+                crate::shortcuts::fixed("cmd-+"),
+                crate::shortcuts::fixed("cmd--")
+            ),
             self.choice_with(
                 t,
                 "interface-size",
@@ -2658,7 +2662,12 @@ impl SettingsWindow {
             },
         );
         let hint = match mode {
-            SigMode::Text => "Formatted like a message: ⌘B, ⌘I, ⌘U and ⌘K for links.",
+            SigMode::Text if cfg!(target_os = "macos") => {
+                "Formatted like a message: ⌘B, ⌘I, ⌘U and ⌘K for links."
+            }
+            SigMode::Text => {
+                "Formatted like a message: Ctrl+B, Ctrl+I, Ctrl+U and Ctrl+K for links."
+            }
             SigMode::Html => "Scripts, forms and unsafe links are taken out as it is saved.",
             SigMode::Preview => "Images are kept on this Mac.",
         };
@@ -3978,7 +3987,12 @@ impl SettingsWindow {
         if !shortcuts::fits(shortcut, &key) {
             self.refused = Some((
                 id,
-                "Use a key with ⌘ or ⌃ here, so it never types into your message.".into(),
+                if cfg!(target_os = "macos") {
+                    "Use a key with ⌘ or ⌃ here, so it never types into your message."
+                } else {
+                    "Use a key with Ctrl here, so it never types into your message."
+                }
+                .into(),
             ));
             cx.notify();
             return;

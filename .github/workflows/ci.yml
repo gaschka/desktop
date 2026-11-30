@@ -51,3 +51,35 @@ jobs:
         run: cargo clippy --all-targets
       - name: Test
         run: cargo test
+
+  # Windows and Linux: Nimbra is not released there yet, but it builds and its tests pass.
+  platforms:
+    name: Lint and test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: Linux
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      # What GPUI links on Linux: keyboard, Wayland and X11, fonts, Vulkan.
+      - name: Install GPUI's libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libfontconfig-dev libfreetype-dev libvulkan-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # The mail store's SQLCipher builds OpenSSL from source here (with the runner's Perl).
+      - name: Lint
+        run: cargo clippy --all-targets
+      - name: Test
+        run: cargo test

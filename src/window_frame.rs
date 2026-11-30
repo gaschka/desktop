@@ -5,6 +5,17 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+/// A window's title bar. On the Mac the app draws under it, with the traffic lights `lights`
+/// points in from the top left. Windows and Linux keep the system's own, with its buttons to
+/// close, minimize and maximize: the app draws none of its own there yet.
+pub fn titlebar(title: impl Into<gpui::SharedString>, lights: f32) -> gpui::TitlebarOptions {
+    gpui::TitlebarOptions {
+        title: Some(title.into()),
+        appears_transparent: cfg!(target_os = "macos"),
+        traffic_light_position: Some(gpui::point(gpui::px(lights), gpui::px(lights))),
+    }
+}
+
 /// A rectangle in points, top-left origin on its display, as GPUI places windows.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Frame {
@@ -61,8 +72,7 @@ pub fn clamp(saved: Frame, displays: &[Frame], min: (f32, f32)) -> Option<Frame>
 }
 
 fn path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join("Library/Application Support/Nimbra/window.json"))
+    Some(crate::folders::data()?.join("window.json"))
 }
 
 /// Test copies and screenshots open where they are told and leave the real one alone.

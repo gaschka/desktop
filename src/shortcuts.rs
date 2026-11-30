@@ -580,6 +580,32 @@ pub fn normalize(key: &str) -> Option<String> {
     (!steps.is_empty() && steps.len() <= 2).then(|| steps.join(" "))
 }
 
+/// Whether keys are the Mac's. Elsewhere ⌘'s key (Windows, Super) belongs to the system, so
+/// what the Mac does with ⌘ is done with Ctrl, and keys are written out: Ctrl+Shift+B.
+const MAC: bool = cfg!(target_os = "macos");
+
+/// `key`, written for the Mac ("cmd-k"), as this system takes it: Ctrl for ⌘ elsewhere.
+pub fn for_system(key: &str) -> String {
+    on_system(key, MAC)
+}
+
+fn on_system(key: &str, mac: bool) -> String {
+    if mac {
+        return key.to_string();
+    }
+    key.split_whitespace()
+        .map(|step| match Keystroke::parse(step) {
+            Ok(mut k) if k.modifiers.platform => {
+                k.modifiers.platform = false;
+                k.modifiers.control = true;
+                k.unparse()
+            }
+            _ => step.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Whether the key has ⌘ or ⌃ (in any step).
 fn is_chord(key: &str) -> bool {
     key.split_whitespace().any(|step| {
@@ -610,11 +636,23 @@ pub fn fits(shortcut: &Shortcut, key: &str) -> bool {
 }
 
 fn defaults_of(shortcut: &Shortcut) -> Vec<String> {
-    shortcut
+    defaults_on(shortcut, MAC)
+}
+
+/// The action's keys out of the box, as `mac` or the other systems take them: where a ⌘ key
+/// and its ⌃ twin both become Ctrl, once.
+fn defaults_on(shortcut: &Shortcut, mac: bool) -> Vec<String> {
+    let mut keys = Vec::new();
+    for key in shortcut
         .defaults
         .iter()
-        .filter_map(|key| normalize(key))
-        .collect()
+        .filter_map(|key| normalize(&on_system(key, mac)))
+    {
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
 }
 
 /// The action's keys with `overrides`.
@@ -674,6 +712,7 @@ pub fn bindings(overrides: &Overrides) -> Vec<KeyBinding> {
 /// calls them: Send, Send later, Save draft, Attach files and Full page composer (reported
 /// to the app) and the
 /// formatting. One-step keys only: the page sees one key at a time.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub fn editor_keys() -> serde_json::Value {
     let of =
         |id: &str| -> Vec<String> { keys(id).into_iter().filter(|k| !k.contains(' ')).collect() };
@@ -693,15 +732,32 @@ pub fn editor_keys() -> serde_json::Value {
 
 // ------------------------------------------------------------------ glyphs
 
-/// A key as the Mac writes it: "cmd-shift-b" is ⇧⌘B, "g i" is G I.
+/// A key as this system writes it: "cmd-shift-b" is ⇧⌘B on the Mac and Ctrl+Shift+B
+/// elsewhere; "g i" is G I.
 pub fn glyph(key: &str) -> String {
-    key.split_whitespace()
-        .map(step_glyph)
+    glyph_on(key, MAC)
+}
+
+/// The glyph of a key written in the code ("cmd-b" for Bold's hint), made once.
+pub fn fixed(key: &'static str) -> &'static str {
+    static MADE: LazyLock<Mutex<BTreeMap<&'static str, &'static str>>> =
+        LazyLock::new(Default::default);
+    let mut made = MADE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    made.entry(key)
+        .or_insert_with(|| Box::leak(glyph(key).into_boxed_str()))
+}
+
+fn glyph_on(key: &str, mac: bool) -> String {
+    on_system(key, mac)
+        .split_whitespace()
+        .map(|step| step_glyph(step, mac))
         .collect::<Vec<_>>()
         .join(" ")
 }
 
-fn step_glyph(step: &str) -> String {
+fn step_glyph(step: &str, mac: bool) -> String {
     let Ok(k) = Keystroke::parse(step) else {
         return step.to_string();
     };
@@ -711,22 +767,49 @@ fn step_glyph(step: &str) -> String {
         return "?".into();
     }
     let mut out = String::new();
-    if m.function {
-        out.push_str("fn ");
-    }
-    if m.control {
-        out.push('⌃');
-    }
-    if m.alt {
-        out.push('⌥');
-    }
-    if m.shift {
-        out.push('⇧');
-    }
-    if m.platform {
-        out.push('⌘');
+    if !mac {
+        // Windows and Linux write modifiers out, joined to the key with +.
+        let held = [
+            (m.function, "Fn"),
+            (m.control, "Ctrl"),
+            (m.alt, "Alt"),
+            (m.shift, "Shift"),
+            (
+                m.platform,
+                if cfg!(target_os = "windows") {
+                    "Win"
+                } else {
+                    "Super"
+                },
+            ),
+        ];
+        for (_, name) in held.iter().filter(|(on, _)| *on) {
+            out.push_str(name);
+            out.push('+');
+        }
+    } else {
+        if m.function {
+            out.push_str("fn ");
+        }
+        if m.control {
+            out.push('⌃');
+        }
+        if m.alt {
+            out.push('⌥');
+        }
+        if m.shift {
+            out.push('⇧');
+        }
+        if m.platform {
+            out.push('⌘');
+        }
     }
     let name = match k.key.as_str() {
+        "enter" if !mac => "Enter".to_string(),
+        "backspace" if !mac => "Backspace".into(),
+        "delete" if !mac => "Del".into(),
+        "escape" if !mac => "Esc".into(),
+        "tab" if !mac => "Tab".into(),
         "enter" => "↵".to_string(),
         "backspace" => "⌫".into(),
         "delete" => "⌦".into(),
@@ -946,8 +1029,7 @@ pub fn clear(overrides: &Overrides, id: &str) -> Overrides {
 // ------------------------------------------------------------------ the file
 
 fn path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join("Library/Application Support/Nimbra/shortcuts.json"))
+    Some(crate::folders::data()?.join("shortcuts.json"))
 }
 
 /// The overrides in a file's bytes: actions Nimbra knows, keys it can bind. Anything else
@@ -1023,6 +1105,7 @@ mod tests {
 
     /// The bindings `main.rs` had before the table, for the actions now in it:
     /// (key, context, action).
+    #[cfg(target_os = "macos")]
     const BEFORE: &[(&str, Option<&str>, &str)] = &[
         // Once fixed in main.rs, now in the table with the same keys and contexts.
         ("enter", M, "Confirm"),
@@ -1120,6 +1203,7 @@ mod tests {
         ("ctrl-shift-s", M, "SendScheduledNow"),
     ];
 
+    #[cfg(target_os = "macos")]
     fn spelled(key: &str) -> Vec<String> {
         KeyBinding::new(key, gpui::NoAction, None)
             .keystrokes()
@@ -1128,6 +1212,8 @@ mod tests {
             .collect()
     }
 
+    // The keys as the Mac binds them; elsewhere ⌘ becomes Ctrl (`for_system`).
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_defaults_bind_what_main_did() {
         let mut before: Vec<_> = BEFORE
@@ -1201,10 +1287,38 @@ mod tests {
         ids.dedup();
         assert_eq!(ids.len(), TABLE.len());
         for s in TABLE {
-            assert_eq!(defaults_of(s).len(), s.defaults.len(), "{}", s.id);
+            assert_eq!(defaults_on(s, true).len(), s.defaults.len(), "{}", s.id);
         }
     }
 
+    #[test]
+    fn keys_read_as_on_windows_and_linux() {
+        let pc = |key: &str| glyph_on(key, false);
+        // ⌘ in the code is Ctrl there; modifiers are written out, in this order.
+        assert_eq!(pc("cmd-shift-b"), "Ctrl+Shift+B");
+        assert_eq!(pc("ctrl-k"), "Ctrl+K");
+        assert_eq!(pc("ctrl-alt-shift-x"), "Ctrl+Alt+Shift+X");
+        assert_eq!(pc("cmd-enter"), "Ctrl+Enter");
+        assert_eq!(pc("cmd-backspace"), "Ctrl+Backspace");
+        assert_eq!(pc("escape"), "Esc");
+        assert_eq!(pc("shift-tab"), "Shift+Tab");
+        assert_eq!(pc("g i"), "G I");
+        assert_eq!(pc("shift-/"), "?");
+        assert_eq!(pc("up"), "↑");
+        // Only a key the user gave with that key itself shows it.
+        assert_eq!(on_system("cmd-k", false), "ctrl-k");
+        assert_eq!(glyph_on("alt-cmd-k", true), "⌥⌘K");
+    }
+
+    #[test]
+    fn a_mac_key_and_its_control_twin_are_one_key_elsewhere() {
+        let snooze = find("snooze").unwrap();
+        assert_eq!(defaults_on(snooze, true), ["h", "cmd-k", "ctrl-k"]);
+        assert_eq!(defaults_on(snooze, false), ["h", "ctrl-k"]);
+    }
+
+    // The Mac's glyphs, as the app shows them there.
+    #[cfg(target_os = "macos")]
     #[test]
     fn keys_read_as_on_the_mac() {
         // The Mac's order: ⌃⌥⇧⌘.
@@ -1230,6 +1344,7 @@ mod tests {
         assert_eq!(glyph("escape"), "esc");
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn short_lists_leave_out_the_control_twins_and_doubles() {
         let keys = |list: &[&str]| list.iter().map(|k| k.to_string()).collect::<Vec<_>>();
@@ -1330,7 +1445,10 @@ mod tests {
         }
         // ⌘K is Snooze, and Link in the editor; they never take it from each other.
         assert!(losers(&none, "link", &["cmd-k".into()]).is_empty());
-        assert_eq!(losers(&none, "bold", &["cmd-s".into()]), ["save-draft"]);
+        assert_eq!(
+            losers(&none, "bold", &[for_system("cmd-s")]),
+            ["save-draft"]
+        );
     }
 
     #[test]

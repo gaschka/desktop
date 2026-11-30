@@ -365,11 +365,7 @@ pub(super) struct Prefs {
 }
 
 fn path() -> Option<std::path::PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(
-        std::path::PathBuf::from(home)
-            .join("Library/Application Support/Nimbra/apple-contacts.json"),
-    )
+    Some(crate::folders::data()?.join("apple-contacts.json"))
 }
 
 /// The switch as last saved: off when it never was. Blocking (disk).
